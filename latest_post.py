@@ -174,24 +174,40 @@ def find_working_node(names):
     raise RuntimeError("no working vpn node")
 
 
-def get_latest_post_url(username):
+def get_latest_post_url(username, tries=3):
     username = username.lstrip("@")
-    response = requests.get(
-        f"https://www.instagram.com/{username}/",
-        proxies={"http": proxy_url(), "https": proxy_url()},
-        impersonate="chrome131",
-        timeout=40,
-    )
-    response.raise_for_status()
-    matches = list(
-        dict.fromkeys(
-            re.findall(r"/(p|reel)/([A-Za-z0-9_-]+)/", response.text)
-        )
-    )
-    if not matches:
-        raise RuntimeError("no posts found")
-    kind, code = matches[0]
-    return f"https://www.instagram.com/{kind}/{code}/"
+    last_error = None
+    for attempt in range(1, tries + 1):
+        try:
+            response = requests.get(
+                f"https://www.instagram.com/{username}/",
+                proxies={"http": proxy_url(), "https": proxy_url()},
+                impersonate="chrome131",
+                timeout=40,
+            )
+            response.raise_for_status()
+            page = response.text
+            matches = list(
+                dict.fromkeys(
+                    re.findall(r"/(p|reel)/([A-Za-z0-9_-]+)/", page)
+                )
+            )
+            matches = [
+                (kind, code)
+                for kind, code in matches
+                if len(code) >= 5
+            ]
+            if not matches:
+                raise RuntimeError("no posts found")
+            reels = [item for item in matches if item[0] == "reel"]
+            kind, code = (reels[0] if reels else matches[0])
+            return f"https://www.instagram.com/{kind}/{code}/"
+        except Exception as error:
+            last_error = error
+            if attempt < tries:
+                print(f"retry {attempt}/{tries}: {username} ({error})")
+                time.sleep(1.2 * attempt)
+    raise RuntimeError(f"{username}: {last_error}")
 
 
 def is_video_post(url):

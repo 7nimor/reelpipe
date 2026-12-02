@@ -69,15 +69,18 @@ def run_pipeline(emit=print, challenge_handler=None):
             print(f"using: {working}")
             for page in pages:
                 print(f"fetching: {page}")
-                url = get_latest_post_url(page)
-                if not is_video_post(url):
-                    print(f"skip (not video): {url}")
-                    continue
-                entry = save_post(page, url)
-                if entry is None:
-                    print(f"skip (duplicate): {url}")
-                else:
-                    print(url)
+                try:
+                    url = get_latest_post_url(page)
+                    if not is_video_post(url):
+                        print(f"skip (not video): {url}")
+                        continue
+                    entry = save_post(page, url)
+                    if entry is None:
+                        print(f"skip (duplicate): {url}")
+                    else:
+                        print(url)
+                except Exception as error:
+                    print(f"skip (fetch fail): {page} ({error})")
             download_all_posts()
             quota = upload_quota()
             print(f"quota: {quota['used']}/{quota['limit']} today")
